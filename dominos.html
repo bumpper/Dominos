@@ -96,17 +96,50 @@
             border-radius: 5px;
             background-color: white;
             cursor: pointer;
+            box-shadow:
+                1px 1px 0 #eef0f5,
+                2px 2px 0 #e4e6ed,
+                3px 3px 0 #dadde5,
+                4px 4px 0 #d0d3dc,
+                5px 5px 0 #c6cad4,
+                9px 9px 18px rgba(0, 0, 0, 0.20);
         }
         .domino img {
             width: 100%;
             height: 100%;
             border: none;
+            transition: transform 0.2s ease;
+        }
+        .domino.scattered {
+            position: fixed;
+            margin: 0;
+            z-index: 10;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+            box-shadow:
+                1px 1px 0 #eef0f5,
+                2px 2px 0 #e4e6ed,
+                3px 3px 0 #dadde5,
+                4px 4px 0 #d0d3dc,
+                5px 5px 0 #c6cad4,
+                10px 10px 24px rgba(0, 0, 0, 0.30);
+        }
+        .domino.scattered.dragging {
+            cursor: grabbing;
+        }
+        .domino.scattered.flying {
+            transition: left 0.6s cubic-bezier(0.2, 0.8, 0.3, 1), top 0.6s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+            pointer-events: none;
         }
         .button-container {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
+        }
+        .button-container button + button {
+            margin-left: 8px;
         }
         /* add dark mode styles */
         .dark-mode {
@@ -232,7 +265,7 @@
                     <option value="2">2</option>
                     <option value="3">3</option>
                 </select>
-                &nbsp;&nbsp;&nbsp;&nbsp;<button id="reset-button">Reset</button>
+                &nbsp;&nbsp;&nbsp;&nbsp;<button id="random-button">Scatter</button><button id="reset-button">Reset</button>
                 <div id="dark-mode-toggle" class="toggle-switch" role="switch" aria-checked="false" aria-label="Dark mode" tabindex="0">
                     <svg class="mode-icon sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M8 1.4v1.4M8 13.2v1.4M1.4 8h1.4M13.2 8h1.4M3.1 3.1l1 1M11.9 11.9l1 1M12.9 3.1l-1 1M4.1 11.9l-1 1"/></g></svg>
                     <svg class="mode-icon moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.8 5.8 0 1 0 7.1 7.1z" fill="currentColor"/></svg>
@@ -246,6 +279,7 @@
 <script>
 const dominoCountSelect = document.getElementById('domino-count');
     const dominoContainer = document.getElementById('domino-container');
+    const randomButton = document.getElementById('random-button');
     const resetButton = document.getElementById('reset-button');
     const descriptionList = document.createElement('ol');
     descriptionList.id = 'description-list';
@@ -318,20 +352,184 @@ const dominoCountSelect = document.getElementById('domino-count');
             domino.classList.add('domino');
             domino.innerHTML = '<img src="0-0.png">';
             domino.addEventListener('click', () => handleDominoClick(i, domino));
+            domino.addEventListener('pointerdown', startDrag);
+            domino.addEventListener('pointermove', moveDrag);
+            domino.addEventListener('pointerup', endDrag);
+            domino.addEventListener('pointercancel', endDrag);
             dominoContainer.appendChild(domino);
         }
     }
 
+    let flightToken = 0;
+
+    function scatterDominos() {
+        const token = ++flightToken;
+        if (dominoContainer.children.length !== currentDominoCount) {
+            renderDominos();
+        } else {
+            // Reuse the current dominos so they fly from where they already are.
+            clickedDominos = new Array(currentDominoCount).fill(false);
+            clickOrder = [];
+            descriptionList.innerHTML = '';
+            Array.from(dominoContainer.children).forEach((domino) => {
+                const img = domino.querySelector('img');
+                img.src = '0-0.png';
+                img.style.transform = '';
+                delete domino.dataset.dragged;
+                domino.classList.remove('dragging', 'flying');
+            });
+        }
+
+        const header = document.querySelector('.header');
+        const topMin = (header ? header.getBoundingClientRect().bottom : 80) + 12;
+        const margin = 16;
+        const dominoWidth = 50;
+        const dominoHeight = 100;
+        const dominos = Array.from(dominoContainer.querySelectorAll('.domino'));
+        const starts = dominos.map((domino) => {
+            const rect = domino.getBoundingClientRect();
+            const cssLeft = parseFloat(domino.style.left);
+            const cssTop = parseFloat(domino.style.top);
+            return {
+                left: Number.isFinite(cssLeft) ? cssLeft : rect.left,
+                top: Number.isFinite(cssTop) ? cssTop : rect.top,
+                transform: domino.style.transform || 'rotate(0deg)'
+            };
+        });
+        const placed = [];
+
+        const targets = dominos.map(() => {
+            let left = margin;
+            let top = topMin;
+            for (let attempt = 0; attempt < 60; attempt++) {
+                left = margin + Math.random() * Math.max(1, window.innerWidth - dominoWidth - margin * 2);
+                top = topMin + Math.random() * Math.max(1, window.innerHeight - dominoHeight - topMin - margin);
+                const candidate = {
+                    left: left - 12,
+                    right: left + dominoWidth + 12,
+                    top: top - 12,
+                    bottom: top + dominoHeight + 12
+                };
+                const overlaps = placed.some((box) =>
+                    candidate.left < box.right && candidate.right > box.left &&
+                    candidate.top < box.bottom && candidate.bottom > box.top
+                );
+                if (!overlaps || attempt === 59) {
+                    placed.push(candidate);
+                    break;
+                }
+            }
+            return { left, top, rotation: Math.random() * 50 - 25 };
+        });
+
+        dominos.forEach((domino, i) => {
+            domino.classList.add('scattered');
+            domino.style.left = starts[i].left + 'px';
+            domino.style.top = starts[i].top + 'px';
+            domino.style.transform = starts[i].transform;
+            domino.style.zIndex = String(10 + Math.floor(Math.random() * 5));
+        });
+
+        // Let the browser paint the starting spots, then fly to the targets.
+        void dominoContainer.offsetWidth;
+        requestAnimationFrame(() => {
+            if (token !== flightToken) return;
+            dominos.forEach((domino) => domino.classList.add('flying'));
+            requestAnimationFrame(() => {
+                if (token !== flightToken) return;
+                dominos.forEach((domino, i) => {
+                    domino.style.left = targets[i].left + 'px';
+                    domino.style.top = targets[i].top + 'px';
+                    domino.style.transform = 'rotate(' + targets[i].rotation.toFixed(1) + 'deg)';
+                });
+                setTimeout(() => {
+                    if (token !== flightToken) return;
+                    dominos.forEach((domino) => domino.classList.remove('flying'));
+                }, 700);
+            });
+        });
+    }
+
+    let dragState = null;
+
+    function startDrag(e) {
+        const domino = e.currentTarget;
+        if (!domino.classList.contains('scattered') || domino.classList.contains('flying')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+
+        const rect = domino.getBoundingClientRect();
+        const cssLeft = parseFloat(domino.style.left);
+        const cssTop = parseFloat(domino.style.top);
+        dragState = {
+            domino,
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startLeft: Number.isFinite(cssLeft) ? cssLeft : rect.left,
+            startTop: Number.isFinite(cssTop) ? cssTop : rect.top,
+            moved: false
+        };
+        domino.classList.add('dragging');
+        domino.style.zIndex = '50';
+        try { domino.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+    }
+
+    function moveDrag(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+        dragState.moved = true;
+
+        const domino = dragState.domino;
+        const maxLeft = Math.max(0, window.innerWidth - domino.offsetWidth);
+        const maxTop = Math.max(0, window.innerHeight - domino.offsetHeight);
+        const left = Math.min(Math.max(dragState.startLeft + dx, 0), maxLeft);
+        const top = Math.min(Math.max(dragState.startTop + dy, 0), maxTop);
+        domino.style.left = left + 'px';
+        domino.style.top = top + 'px';
+        e.preventDefault();
+    }
+
+    function endDrag(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const domino = dragState.domino;
+        domino.classList.remove('dragging');
+        if (dragState.moved) {
+            domino.dataset.dragged = 'true';
+            setTimeout(() => { delete domino.dataset.dragged; }, 0);
+        }
+        try { domino.releasePointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+        dragState = null;
+    }
+
     function handleDominoClick(index, dominoElement) {
+        if (dominoElement.dataset.dragged) {
+            delete dominoElement.dataset.dragged;
+            return;
+        }
         if (clickedDominos[index]) return; // Prevent clicking more than once
 
         const randomIndex = Math.floor(Math.random() * dominoImages.length);
         const selectedDomino = dominoImages[randomIndex];
-        dominoElement.innerHTML = `<img src="${selectedDomino.src}">`;
-        
-        addDescription(selectedDomino.description);
+        const dominoImage = dominoElement.querySelector('img');
+
         clickedDominos[index] = true;
         clickOrder.push(index);
+
+        if (dominoElement.classList.contains('scattered')) {
+            // Turn the domino edge-on, swap its face while hidden, then turn it back.
+            dominoImage.style.transform = 'rotateY(90deg)';
+            setTimeout(() => {
+                dominoImage.src = selectedDomino.src;
+                dominoImage.style.transform = 'rotateY(0deg)';
+                addDescription(selectedDomino.description);
+            }, 200);
+        } else {
+            dominoImage.src = selectedDomino.src;
+            addDescription(selectedDomino.description);
+        }
     }
 
 function addDescription(description) {
@@ -350,6 +548,8 @@ function addDescription(description) {
     resetButton.addEventListener('click', () => {
         renderDominos();
     });
+
+    randomButton.addEventListener('click', scatterDominos);
 
     // Load saved domino count on page load
     const savedDominoCount = localStorage.getItem('dominoCount');
