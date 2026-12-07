@@ -79,9 +79,6 @@
             align-items: center;
             margin-bottom: 20px;
         }
-        .header span {
-            margin-right: 10px;
-        }
         .domino-container {
             display: flex;
             flex-wrap: wrap;
@@ -134,12 +131,40 @@
         }
         .button-container {
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
+            gap: 8px;
             margin-bottom: 20px;
         }
-        .button-container button + button {
-            margin-left: 8px;
+        #motion-hint {
+            position: fixed;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            z-index: 20;
+            display: none;
+            max-width: min(92vw, 520px);
+            padding: 8px 14px;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            font-weight: bold;
+            text-align: center;
+            color: #333;
+            background-color: rgba(240, 240, 240, 0.92);
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+        #motion-hint.show {
+            display: block;
+        }
+        .dark-mode #motion-hint {
+            color: #fff;
+            background-color: rgba(68, 68, 68, 0.92);
+            border: 1px solid #555;
+            border-top-color: #888;
+            border-left-color: #888;
         }
         /* add dark mode styles */
         .dark-mode {
@@ -252,6 +277,94 @@
             border-top-color: #888;
             border-left-color: #888;
         }
+        @media (max-width: 600px), (pointer: coarse) {
+            body {
+                font-size: 30px;
+            }
+            .container {
+                margin: 84px auto 0;
+                padding: 0 12px;
+            }
+            .header {
+                display: block;
+                margin-bottom: 16px;
+            }
+            .button-container {
+                width: 100%;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 10px;
+                margin-bottom: 0;
+            }
+            select, button, input {
+                height: 80px;
+                padding: 0 16px;
+                font-size: 38px;
+                border-radius: 12px;
+            }
+            .help-btn {
+                top: 10px;
+                right: 12px;
+                height: 56px;
+                min-width: 56px;
+                padding: 0;
+                font-size: 26px;
+                border-radius: 50%;
+            }
+            .toggle-switch {
+                top: 16px;
+                right: 80px;
+                width: 76px;
+                height: 44px;
+                border-radius: 44px;
+            }
+            .toggle-switch::before {
+                top: 4px;
+                left: 4px;
+                width: 36px;
+                height: 36px;
+            }
+            .toggle-switch.active::before {
+                transform: translateX(32px);
+            }
+            .toggle-switch .mode-icon {
+                width: 20px;
+                height: 20px;
+            }
+            .toggle-switch .sun {
+                right: 11px;
+            }
+            .toggle-switch .moon {
+                left: 11px;
+            }
+            .domino {
+                width: 92px;
+                height: 184px;
+                margin: 14px;
+                border-radius: 8px;
+                box-shadow:
+                    2px 2px 0 #eef0f5,
+                    4px 4px 0 #e4e6ed,
+                    6px 6px 0 #dadde5,
+                    8px 8px 0 #d0d3dc,
+                    10px 10px 0 #c6cad4,
+                    16px 16px 32px rgba(0, 0, 0, 0.20);
+            }
+            .domino.scattered {
+                box-shadow:
+                    2px 2px 0 #eef0f5,
+                    4px 4px 0 #e4e6ed,
+                    6px 6px 0 #dadde5,
+                    8px 8px 0 #d0d3dc,
+                    10px 10px 0 #c6cad4,
+                    18px 18px 40px rgba(0, 0, 0, 0.30);
+            }
+            #motion-hint {
+                bottom: 16px;
+                padding: 10px 16px;
+                font-size: 18px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -259,13 +372,12 @@
     <div class="container">
         <div class="header">
             <div class="button-container">
-                <span>Number of Dominos:</span>
                 <select id="domino-count">
                     <option value="1" selected>1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                 </select>
-                &nbsp;&nbsp;&nbsp;&nbsp;<button id="random-button">Scatter</button><button id="reset-button">Reset</button>
+                <button id="random-button">Scatter</button><button id="reset-button">Reset</button>
                 <div id="dark-mode-toggle" class="toggle-switch" role="switch" aria-checked="false" aria-label="Dark mode" tabindex="0">
                     <svg class="mode-icon sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M8 1.4v1.4M8 13.2v1.4M1.4 8h1.4M13.2 8h1.4M3.1 3.1l1 1M11.9 11.9l1 1M12.9 3.1l-1 1M4.1 11.9l-1 1"/></g></svg>
                     <svg class="mode-icon moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.8 5.8 0 1 0 7.1 7.1z" fill="currentColor"/></svg>
@@ -275,6 +387,7 @@
         <a href="help.html" class="help-btn" title="Help Documentation" aria-label="Help Documentation">?</a>
         <div class="domino-container" id="domino-container"></div>
         <ol id="description-list"></ol>
+        <div id="motion-hint" role="status" aria-live="polite"></div>
 
 <script>
 const dominoCountSelect = document.getElementById('domino-count');
@@ -383,9 +496,9 @@ const dominoCountSelect = document.getElementById('domino-count');
         const header = document.querySelector('.header');
         const topMin = (header ? header.getBoundingClientRect().bottom : 80) + 12;
         const margin = 16;
-        const dominoWidth = 50;
-        const dominoHeight = 100;
         const dominos = Array.from(dominoContainer.querySelectorAll('.domino'));
+        const dominoWidth = dominos.length ? dominos[0].offsetWidth : 50;
+        const dominoHeight = dominos.length ? dominos[0].offsetHeight : 100;
         const starts = dominos.map((domino) => {
             const rect = domino.getBoundingClientRect();
             const cssLeft = parseFloat(domino.style.left);
@@ -550,6 +663,119 @@ function addDescription(description) {
     });
 
     randomButton.addEventListener('click', scatterDominos);
+
+    /* ---------- Shake to scatter (mobile) ---------- */
+
+    // ~30% of a typical ±4g accelerometer range (39 m/s²), so casual handling stays quiet
+    const SHAKE_IMPULSE = 11.8;
+    const HINT_BLOCKED = 'Shake-to-scatter is blocked in this browser \u2014 use the Scatter button';
+    const HINT_UNAVAILABLE = 'Shake-to-scatter isn\u2019t available in this browser \u2014 use the Scatter button';
+    const motionHint = document.getElementById('motion-hint');
+    const shakeHits = [];
+    let shakeReadyAt = 0;
+    let motionListening = false;
+    let motionRequested = false;
+    let motionPrev = null;
+    let motionSeen = false;
+    let motionWatchdog = null;
+    const touchCapable = (navigator.maxTouchPoints || 0) > 0 ||
+        !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+    function showMotionHint(text) {
+        if (!touchCapable) return;
+        motionHint.textContent = text;
+        motionHint.classList.add('show');
+    }
+
+    function hideMotionHint() {
+        motionHint.classList.remove('show');
+    }
+
+    function shakeImpulse(e) {
+        let fallback = 0;
+        const acc = e.accelerationIncludingGravity;
+        if (acc && typeof acc.x === 'number' && isFinite(acc.x)) {
+            if (motionPrev) {
+                const dx = acc.x - motionPrev.x, dy = acc.y - motionPrev.y, dz = acc.z - motionPrev.z;
+                fallback = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            }
+            motionPrev = { x: acc.x, y: acc.y, z: acc.z };
+        }
+        const lin = e.acceleration;
+        if (lin && typeof lin.x === 'number' && isFinite(lin.x)) {
+            const m = Math.sqrt(lin.x * lin.x + lin.y * lin.y + lin.z * lin.z);
+            if (m > 0.5) return m;
+        }
+        return fallback;
+    }
+
+    function onDeviceMotion(e) {
+        if (!motionSeen) {
+            motionSeen = true;
+            if (motionWatchdog) {
+                clearTimeout(motionWatchdog);
+                motionWatchdog = null;
+            }
+        }
+        const now = performance.now();
+        const impulse = shakeImpulse(e);
+        if (impulse < SHAKE_IMPULSE) return;
+        shakeHits.push(now);
+        while (shakeHits.length && now - shakeHits[0] > 900) shakeHits.shift();
+        const strong = impulse >= SHAKE_IMPULSE * 1.8;
+        if (!strong && shakeHits.length < 2) return;
+        if (now < shakeReadyAt) return;
+        shakeHits.length = 0;
+        shakeReadyAt = now + 2000;
+        scatterDominos();
+    }
+
+    function listenForShakes() {
+        if (motionListening || !window.DeviceMotionEvent) return;
+        motionListening = true;
+        motionSeen = false;
+        window.addEventListener('devicemotion', onDeviceMotion, { passive: true });
+        hideMotionHint();
+        if (!touchCapable) return;
+        // Some iOS browsers report "granted" but never deliver sensor data
+        motionWatchdog = setTimeout(() => {
+            motionWatchdog = null;
+            if (motionSeen || document.visibilityState !== 'visible') return;
+            showMotionHint(HINT_UNAVAILABLE);
+            motionListening = false;
+            window.removeEventListener('devicemotion', onDeviceMotion);
+        }, 4000);
+    }
+
+    function requestMotionAccess() {
+        if (motionRequested || motionListening || !window.DeviceMotionEvent) return;
+        motionRequested = true;
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission().then((state) => {
+                if (state === 'granted') listenForShakes();
+                else showMotionHint(HINT_BLOCKED);
+            }).catch(() => {
+                // WebKit rejects calls made outside a user gesture; retry on the next tap
+                motionRequested = false;
+            });
+        } else {
+            listenForShakes();
+        }
+    }
+
+    if (window.DeviceMotionEvent) {
+        ['pointerdown', 'touchend', 'click', 'keydown'].forEach((name) => {
+            window.addEventListener(name, requestMotionAccess, { passive: true });
+        });
+        if (touchCapable && typeof DeviceMotionEvent.requestPermission === 'function') {
+            // iOS only shows the motion prompt after a real user gesture; the
+            // gesture listeners above request it, so show nothing on load.
+            motionHint.classList.remove('show');
+        } else {
+            requestMotionAccess();
+        }
+    }
+
 
     // Load saved domino count on page load
     const savedDominoCount = localStorage.getItem('dominoCount');
