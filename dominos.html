@@ -23,6 +23,7 @@
     <meta property="og:url" content="https://radius.center/dominos/dominos.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Radius.Center">
+    <meta property="og:locale" content="en_US">
     
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary">
@@ -43,6 +44,8 @@
       "url": "https://radius.center/dominos/dominos.html",
       "applicationCategory": "Entertainment",
       "operatingSystem": "Web Browser",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -66,8 +69,16 @@
             transition: background-color 0.5s; /* add transition for dark mode */
         }
         .hidden-title {
-		    display: none;
-		}
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
         .container {
             max-width: 800px;
             margin: 40px auto;
@@ -386,7 +397,10 @@
     </style>
 </head>
 <body>
-<div class="hidden-title"><center><h1>Dominos</h1></center></p></div>
+<div class="hidden-title">
+    <h1>Domino Divination &ndash; Digital Domino Fortune Telling</h1>
+    <p>Draw 1&ndash;3 digital dominoes, flip them face up, and read the traditional meanings for love, money, career and life guidance. <a href="help.html">Learn how to use the app and read all 28 domino meanings.</a></p>
+</div>
     <div class="container">
         <div class="header">
             <div class="button-container">
@@ -481,7 +495,7 @@ const dominoCountSelect = document.getElementById('domino-count');
         for (let i = 0; i < currentDominoCount; i++) {
             const domino = document.createElement('div');
             domino.classList.add('domino');
-            domino.innerHTML = '<img src="0-0.png">';
+            domino.innerHTML = '<img src="0-0.png" alt="Face-down domino">';
             domino.addEventListener('click', () => handleDominoClick(i, domino));
             domino.addEventListener('pointerdown', startDrag);
             domino.addEventListener('pointermove', moveDrag);
@@ -505,6 +519,7 @@ const dominoCountSelect = document.getElementById('domino-count');
             Array.from(dominoContainer.children).forEach((domino) => {
                 const img = domino.querySelector('img');
                 img.src = '0-0.png';
+                img.alt = 'Face-down domino';
                 img.style.transform = '';
                 delete domino.dataset.dragged;
                 domino.classList.remove('dragging', 'flying');
@@ -645,6 +660,7 @@ const dominoCountSelect = document.getElementById('domino-count');
         const randomIndex = Math.floor(Math.random() * dominoImages.length);
         const selectedDomino = dominoImages[randomIndex];
         const dominoImage = dominoElement.querySelector('img');
+        const dominoAlt = 'Domino ' + selectedDomino.src.replace('.png', '') + ' face';
 
         clickedDominos[index] = true;
         clickOrder.push(index);
@@ -654,11 +670,13 @@ const dominoCountSelect = document.getElementById('domino-count');
             dominoImage.style.transform = 'rotateY(90deg)';
             setTimeout(() => {
                 dominoImage.src = selectedDomino.src;
+                dominoImage.alt = dominoAlt;
                 dominoImage.style.transform = 'rotateY(0deg)';
                 addDescription(selectedDomino.description);
             }, 200);
         } else {
             dominoImage.src = selectedDomino.src;
+            dominoImage.alt = dominoAlt;
             addDescription(selectedDomino.description);
         }
     }
