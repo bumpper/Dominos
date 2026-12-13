@@ -501,6 +501,7 @@ const dominoCountSelect = document.getElementById('domino-count');
             domino.addEventListener('pointermove', moveDrag);
             domino.addEventListener('pointerup', endDrag);
             domino.addEventListener('pointercancel', endDrag);
+            domino.addEventListener('wheel', onDominoWheel, { passive: false });
             dominoContainer.appendChild(domino);
         }
     }
@@ -587,6 +588,7 @@ const dominoCountSelect = document.getElementById('domino-count');
                     domino.style.left = targets[i].left + 'px';
                     domino.style.top = targets[i].top + 'px';
                     domino.style.transform = 'rotate(' + targets[i].rotation.toFixed(1) + 'deg)';
+                    domino.dataset.rotate = targets[i].rotation.toFixed(1);
                 });
                 setTimeout(() => {
                     if (token !== flightToken) return;
@@ -597,12 +599,57 @@ const dominoCountSelect = document.getElementById('domino-count');
     }
 
     let dragState = null;
+    let spinState = null;
+
+    function getDominoRotation(domino) {
+        const value = parseFloat(domino.dataset.rotate);
+        return Number.isFinite(value) ? value : 0;
+    }
+
+    function setDominoRotation(domino, degrees) {
+        domino.dataset.rotate = String(degrees);
+        domino.style.transform = 'rotate(' + degrees.toFixed(1) + 'deg)';
+    }
+
+    // Shift/Ctrl/Meta + wheel over a scattered domino spins it without zooming.
+    function onDominoWheel(e) {
+        const domino = e.currentTarget;
+        if (!domino.classList.contains('scattered') || domino.classList.contains('flying')) return;
+        if (!(e.shiftKey || e.ctrlKey || e.metaKey)) return;
+        const direction = e.deltaY < 0 ? 1 : -1;
+        setDominoRotation(domino, getDominoRotation(domino) + direction * 15);
+        e.preventDefault();
+    }
+
+    function startSpin(domino, drag, e) {
+        const a = { x: drag.startX, y: drag.startY };
+        const b = { x: e.clientX, y: e.clientY };
+        spinState = {
+            domino,
+            ids: [drag.pointerId, e.pointerId],
+            points: { [String(drag.pointerId)]: a, [String(e.pointerId)]: b },
+            startAngle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI,
+            baseRotate: getDominoRotation(domino)
+        };
+        dragState = null;
+        domino.classList.remove('dragging');
+        domino.classList.add('spinning');
+        try { domino.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+    }
 
     function startDrag(e) {
         const domino = e.currentTarget;
         if (!domino.classList.contains('scattered') || domino.classList.contains('flying')) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
+
+        if (dragState) {
+            if (dragState.domino === domino && dragState.pointerId !== e.pointerId) {
+                startSpin(domino, dragState, e);
+            }
+            return;
+        }
+        if (spinState) return;
 
         const rect = domino.getBoundingClientRect();
         const cssLeft = parseFloat(domino.style.left);
@@ -622,6 +669,18 @@ const dominoCountSelect = document.getElementById('domino-count');
     }
 
     function moveDrag(e) {
+        if (spinState && spinState.ids.indexOf(e.pointerId) !== -1) {
+            spinState.points[String(e.pointerId)] = { x: e.clientX, y: e.clientY };
+            const p1 = spinState.points[String(spinState.ids[0])];
+            const p2 = spinState.points[String(spinState.ids[1])];
+            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+            let delta = angle - spinState.startAngle;
+            while (delta > 180) delta -= 360;
+            while (delta < -180) delta += 360;
+            setDominoRotation(spinState.domino, spinState.baseRotate + delta);
+            e.preventDefault();
+            return;
+        }
         if (!dragState || e.pointerId !== dragState.pointerId) return;
         const dx = e.clientX - dragState.startX;
         const dy = e.clientY - dragState.startY;
@@ -639,6 +698,15 @@ const dominoCountSelect = document.getElementById('domino-count');
     }
 
     function endDrag(e) {
+        if (spinState && spinState.ids.indexOf(e.pointerId) !== -1) {
+            const domino = spinState.domino;
+            domino.classList.remove('spinning');
+            domino.dataset.dragged = 'true';
+            setTimeout(() => { delete domino.dataset.dragged; }, 0);
+            try { domino.releasePointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+            spinState = null;
+            return;
+        }
         if (!dragState || e.pointerId !== dragState.pointerId) return;
         const domino = dragState.domino;
         domino.classList.remove('dragging');
